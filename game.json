@@ -1,0 +1,60 @@
+{
+  "$schema": "https://raw.githubusercontent.com/pewplay/pewplay/main/schema/game.schema.json",
+  "title": "Rubamazzo",
+  "description": "Take matching cards from the table and steal your opponent's whole pile in this classic Italian card game. Free Rubamazzo in your browser.",
+  "about": "Rubamazzo, which means steal the pile, is one of the first card games many Italians learn as children, and it stays fun for every age. It is played with the 40-card Italian deck against the computer, and the goal is to finish with more cards in your pile than your opponent.\n\nFour cards are placed face up on the table and each player gets three. On your turn you play one card. If it has the same value as a card on the table, you take both and put them on your pile, with your card on top. If it matches the top card of your opponent's pile, you do something even better: you steal the whole pile and put it under your card. If nothing matches, your card stays on the table.\n\nThe top of your pile is always visible, so every capture is a risk: if your opponent holds the same value, your pile can disappear in one move. When the hands are empty, three new cards are dealt, until the deck runs out.",
+  "howToPlay": "Tap a card in your hand to play it. A green outline means it will steal the computer's pile; an orange outline means it will take a card from the table. Any other card is placed on the table. The player with the most cards at the end wins.",
+  "controls": [
+    {
+      "input": "Tap / Click",
+      "action": "Play a card"
+    },
+    {
+      "input": "1 – 3",
+      "action": "Play a card with the keyboard"
+    },
+    {
+      "input": "Esc / P",
+      "action": "Pause"
+    }
+  ],
+  "tips": [
+    "Stealing is always better than taking a single card.",
+    "Remember which values have already been played: four of each exist.",
+    "A big pile is a big target. Try to top it with a value the computer is unlikely to hold.",
+    "Putting a card on the table can set up a capture for your next turn."
+  ],
+  "faq": [
+    {
+      "question": "Is Rubamazzo free to play?",
+      "answer": "Yes. Rubamazzo is free and runs in your browser with no download or account."
+    },
+    {
+      "question": "Which deck does it use?",
+      "answer": "The 40-card Italian deck with coins, cups, swords and clubs, numbered 1 to 7 plus Jack, Knight and King."
+    },
+    {
+      "question": "What happens to the cards left on the table?",
+      "answer": "They do not count for anyone. Only the cards in the two piles are counted at the end."
+    }
+  ],
+  "category": "Card",
+  "tags": [
+    "rubamazzo",
+    "italian cards",
+    "card game",
+    "steal the pile",
+    "family"
+  ],
+  "author": "PewPlay",
+  "playMode": "SinglePlayer",
+  "orientation": "any",
+  "cover": "cover.jpg",
+  "screenshots": [
+    "screenshots/1.jpg",
+    "screenshots/2.jpg",
+    "screenshots/3.jpg"
+  ],
+  "added": "2026-12-01",
+  "draft": false
+}
