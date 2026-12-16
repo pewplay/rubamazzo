@@ -12,7 +12,11 @@
    rule 4a: the host holds the deck and both hands, the guest sends
    only the card played, and the host broadcasts the table, the pile
    tops/counts and the guest's own hand after each card. The host's
-   hand is never sent. */
+   hand is never sent.
+   Zero-bar HUD (Tank Duel standard, adapted): mode panel top-left,
+   big pile scoreboard top-centre, red fullscreen + pause/sound
+   top-right (also in the menu), mini ping bottom-left online only.
+   Tap a card to play it: no touch buttons needed. */
 (function () {
   'use strict';
   var IC = window.ItCards;
@@ -74,7 +78,14 @@
   /* ---------- DOM ---------- */
   var startEl = document.getElementById('start');
   var stageEl = document.getElementById('stage');
-  var hudEl = document.getElementById('hud');
+  var hudModeEl = document.getElementById('hud-mode');
+  var hudModeName = document.getElementById('hud-mode-name');
+  var scoreEl = document.getElementById('scoreboard');
+  var sbSideL = document.getElementById('sb-side-l'), sbSideR = document.getElementById('sb-side-r');
+  var sbNameL = document.getElementById('sb-name-l'), sbNameR = document.getElementById('sb-name-r');
+  var sbScoreL = document.getElementById('sb-score-l'), sbScoreR = document.getElementById('sb-score-r');
+  var pingEl = document.getElementById('ping'), pingMs = document.getElementById('ping-ms');
+  var btnPause = document.getElementById('btn-pause'), btnFs = document.getElementById('btn-fullscreen');
   var overlayEl = document.getElementById('overlay');
   var passEl = document.getElementById('pass');
   var resultEl = document.getElementById('result');
@@ -98,6 +109,7 @@
   var stateSeq = 0, appliedSeq = 0, localLock = false;
   var againMe = false, againPeer = false;
   var lastPeerSeen = 0, lastPeerBeat = 0, beatTimer = 0, waitingShown = false, hiddenSince = 0;
+  var netRtt = null;   // mini ping readout, online only
   var timers = [];
   function after(sec, fn) { timers.push({ t: sec, fn: fn }); }
 
@@ -330,9 +342,13 @@
   }
   function geo() {
     var W = canvas.clientWidth, H = canvas.clientHeight;
-    var cw = clamp(Math.min(W / 6.2, H / 6.8), 42, 112), ch = cw * 1.65;
-    var oppH = ch * 0.58;
-    var handY = H - ch - (H < 480 ? 62 : 78), oppY = H < 480 ? 50 : 56;
+    /* reserve room for the zero-bar HUD: mode + scoreboard on top,
+       result + hint at the bottom; two HUD rows in portrait */
+    var top = W <= 640 ? 164 : H <= 520 ? 76 : 128;
+    var bottom = H <= 520 ? 50 : W <= 640 ? 112 : 94;
+    var cw = clamp(Math.min(W / 6.2, (H - top - bottom) / 4.35), 40, 112), ch = cw * 1.65;
+    var oppH = ch * (H <= 520 ? 0.42 : 0.58);
+    var handY = H - ch - bottom, oppY = top;
     var deckX = Math.max(12, W * 0.035);
     var pileX = W - cw - Math.max(12, W * 0.035);
     return {
@@ -355,15 +371,16 @@
   function tableGeo(n, g) {
     var left = g.deckX + g.cw * 1.16, right = g.pileX - g.cw * 0.14;
     var availW = Math.max(g.cw, right - left);
-    var top = g.oppY + g.oppH + 30, bottom = g.handY - 34;
+    var top = g.oppY + g.oppH + (g.H <= 520 ? 24 : 30), bottom = g.handY - (g.H <= 520 ? 24 : 34);
     var availH = Math.max(g.ch * 0.7, bottom - top);
     var per = Math.max(1, Math.floor(availW / (g.cw * 1.04)));
     var rows = Math.max(1, Math.ceil(n / per));
-    var th = Math.min(g.ch, availH / rows * 0.97);
+    var cap = g.ch * (g.H > g.W ? 1.28 : 1);
+    var th = Math.min(cap, availH / rows * 0.97);
     var tw = th / 1.65;
     per = Math.max(1, Math.floor(availW / (tw * 1.07)));
     rows = Math.max(1, Math.ceil(n / per));
-    th = Math.min(g.ch, availH / rows * 0.97); tw = th / 1.65;
+    th = Math.min(cap, availH / rows * 0.97); tw = th / 1.65;
     return { left: left, right: right, top: top, bottom: bottom, per: per, rows: rows, tw: tw, th: th };
   }
   function tablePos(i, n, g) {
@@ -397,6 +414,7 @@
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+      if (e.key === 'Escape' && fsElement()) return;   // Esc exits fullscreen, no pause
       if (panelOpen && paused) { hidePanel(); e.preventDefault(); return; }
       if (playing && !panelOpen && !passOpen) { pauseGame(); e.preventDefault(); }
       return;
@@ -408,11 +426,11 @@
   });
 
   /* ---------- drawing ---------- */
-  function pill(c, cx, cy, text, fill, col) {
-    c.font = '900 10px system-ui, sans-serif';
-    var w = Math.max(30, c.measureText(text).width + 14);
+  function tag(c, cx, cy, text, fill, col) {
+    c.font = '900 11px system-ui, sans-serif';
+    var w = Math.max(32, c.measureText(text).width + 16);
     c.fillStyle = fill;
-    c.beginPath(); c.roundRect(cx - w / 2, cy - 9, w, 18, 9); c.fill();
+    c.beginPath(); c.roundRect(cx - w / 2, cy - 10, w, 20, 5); c.fill();
     c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(text, cx, cy + 0.5);
   }
@@ -423,6 +441,9 @@
     /* the original kitchen tablecloth: cream checks on wood */
     ctx.fillStyle = light ? '#8a5a33' : '#2b1a10';
     ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = light ? 'rgba(60,35,15,.35)' : 'rgba(0,0,0,.45)';
+    ctx.lineWidth = 2;
+    for (var px = 90; px < W; px += 180) { ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, H); ctx.stroke(); }
     var m = Math.min(W, H) * 0.03;
     ctx.save();
     ctx.beginPath(); ctx.roundRect(m, m, W - 2 * m, H - 2 * m, 18); ctx.clip();
@@ -439,6 +460,10 @@
     ctx.restore();
     ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(m, m, W - 2 * m, H - 2 * m, 18); ctx.stroke();
+    ctx.strokeStyle = light ? 'rgba(143,29,36,.55)' : 'rgba(255,220,190,.4)';
+    ctx.setLineDash([7, 6]); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(m + 9, m + 9, W - 2 * m - 18, H - 2 * m - 18, 13); ctx.stroke();
+    ctx.setLineDash([]);
 
     var g = geo();
     var n = names();
@@ -454,10 +479,9 @@
       var oq = handPos(1, i, v.oppCount, g);
       IC.back(ctx, oq.x, oq.y, g.cw * 0.62, g.oppH);
     }
-    ctx.fillStyle = light ? 'rgba(60,35,15,.9)' : 'rgba(255,255,255,.88)';
-    ctx.font = '800 13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(marks()[1 - v.viewer] + ' ' + n[1 - v.viewer] + ' · pile ' + v.pileN[1 - v.viewer],
-      W / 2, g.oppY + g.oppH + 14);
+    tag(ctx, W / 2, g.oppY + g.oppH + 15,
+      marks()[1 - v.viewer] + ' ' + n[1 - v.viewer] + ' · pile ' + v.pileN[1 - v.viewer],
+      light ? 'rgba(255,250,240,.92)' : 'rgba(40,20,10,.78)', light ? '#3a2415' : '#fff3dd');
 
     /* deck (left, centre) */
     var deckY = g.midY - g.ch / 2;
@@ -465,9 +489,9 @@
       for (var k = Math.min(4, Math.ceil(v.deckN / 8)) - 1; k >= 0; k--) {
         IC.back(ctx, g.deckX - k * 1.5, deckY - k * 1.5, g.cw, g.ch);
       }
-      pill(ctx, g.deckX + g.cw / 2, deckY + g.ch + 13, v.deckN + ' in deck', 'rgba(40,20,10,.72)', '#fff');
+      tag(ctx, g.deckX + g.cw / 2, deckY + g.ch + 13, v.deckN + ' in deck', 'rgba(40,20,10,.72)', '#fff');
     } else {
-      pill(ctx, g.deckX + g.cw / 2, g.midY, 'deck empty', 'rgba(40,20,10,.55)', '#fff');
+      tag(ctx, g.deckX + g.cw / 2, g.midY, 'deck empty', 'rgba(40,20,10,.55)', '#fff');
     }
 
     /* table cards */
@@ -493,7 +517,7 @@
         ctx.setLineDash([5, 5]); ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.roundRect(q.x, q.y, g.cw, g.ch, 8); ctx.stroke(); ctx.setLineDash([]);
       }
-      pill(ctx, q.x + g.cw / 2, side === 0 ? q.y - 13 : q.y + g.ch + 13,
+      tag(ctx, q.x + g.cw / 2, side === 0 ? q.y - 13 : q.y + g.ch + 13,
         n[p] + ' · ' + v.pileN[p], 'rgba(40,20,10,.72)', '#fff');
     });
 
@@ -506,15 +530,14 @@
       IC.face(ctx, q.x, g.handY - lift, g.cw, g.ch, c,
         turn && o.kind === 'steal' ? 'take' : turn && o.kind === 'take' ? 'sel' : null);
       if (turn && o.kind === 'steal') {
-        pill(ctx, q.x + g.cw / 2, g.handY + g.ch + 12, 'STEAL ' + v.pileN[1 - v.viewer], '#1d7a43', '#fff');
+        tag(ctx, q.x + g.cw / 2, g.handY + g.ch + 12, 'STEAL ' + v.pileN[1 - v.viewer], '#1d7a43', '#fff');
       } else if (turn && o.kind === 'take') {
-        pill(ctx, q.x + g.cw / 2, g.handY + g.ch + 12, 'TAKE', '#b97a06', '#fff');
+        tag(ctx, q.x + g.cw / 2, g.handY + g.ch + 12, 'TAKE', '#b97a06', '#fff');
       }
     });
-    ctx.fillStyle = light ? 'rgba(60,35,15,.9)' : 'rgba(255,255,255,.88)';
-    ctx.font = '800 13px system-ui, sans-serif';
-    ctx.fillText(marks()[v.viewer] + ' ' + n[v.viewer] + ' · pile ' + v.pileN[v.viewer],
-      W / 2, g.handY - 16);
+    tag(ctx, W / 2, g.handY - 17,
+      marks()[v.viewer] + ' ' + n[v.viewer] + ' · pile ' + v.pileN[v.viewer],
+      light ? 'rgba(255,250,240,.92)' : 'rgba(40,20,10,.78)', light ? '#3a2415' : '#fff3dd');
 
     /* flying cards */
     anims.forEach(function (a) {
@@ -541,16 +564,37 @@
   window.addEventListener('resize', resize);
 
   /* ---------- UI ---------- */
+  var LEVEL_NAMES = ['Easy', 'Normal', 'Hard'];
+  function syncChrome() {
+    var inGame = playing;
+    hudModeEl.classList.toggle('hidden', !inGame);
+    scoreEl.classList.toggle('hidden', !inGame);
+    btnPause.classList.toggle('hidden', !inGame);
+    var ping = inGame && mode === 'online' && netRtt != null;
+    pingEl.classList.toggle('hidden', !ping);
+    if (ping) {
+      var ms = Math.round(netRtt);
+      pingMs.textContent = ms + ' ms';
+      pingEl.className = ms <= 150 ? '' : ms <= 400 ? 'warn' : 'bad';
+    }
+  }
   function updateUI() {
     var v = view(); if (!v) return;
     var n = names(), mk = marks();
+    hudModeName.textContent = mode === 'cpu' ? 'vs Computer · ' + LEVEL_NAMES[level]
+      : mode === 'duo' ? '2 players' : 'Online';
+    sbNameL.textContent = mk[0] + ' ' + n[0]; sbNameR.textContent = mk[1] + ' ' + n[1];
+    sbScoreL.textContent = v.pileN[0]; sbScoreR.textContent = v.pileN[1];
+    sbSideL.classList.toggle('turn', !v.over && v.turn === 0);
+    sbSideR.classList.toggle('turn', !v.over && v.turn === 1);
+    syncChrome();
     hudTurn.textContent = v.over ? 'Hand over'
       : mk[v.turn] + ' ' + n[v.turn] + (myTurn() ? ' — your turn' : ' to play');
-    hudScore.textContent = mk[0] + ' ' + n[0] + ' pile ' + v.pileN[0] + ' · ' + mk[1] + ' ' + n[1] + ' pile ' + v.pileN[1];
+    hudScore.textContent = 'cards in pile';
     hudDeck.textContent = v.deckN + ' in deck · ' + v.table.length + ' on table';
     hintEl.textContent = v.over ? ''
       : passOpen ? 'Hands stay hidden until the next player is ready'
-      : myTurn() ? 'Green steals the pile · orange takes from the table · keys 1–3 work too'
+      : myTurn() ? (canvas.clientWidth <= 640 ? 'Green steals · orange takes' : 'Green steals the pile · orange takes from the table · keys 1–3 work too')
       : mode === 'cpu' ? 'CPU is playing…'
       : mode === 'online' ? 'Waiting for your rival…'
       : 'Pass the device';
@@ -711,8 +755,10 @@
     stateSeq = 0; appliedSeq = 0; G = null; waitingShown = false;
     lastPeerSeen = performance.now(); lastPeerBeat = 0; beatTimer = 0;
     startEl.classList.add('hidden'); passEl.classList.add('hidden');
-    stageEl.classList.remove('hidden'); hudEl.classList.remove('hidden');
-    hidePanel(); resize();
+    stageEl.classList.remove('hidden');
+    netRtt = null;
+    hidePanel(); resize(); syncChrome();
+    sendProbe('ping', performance.now());
     if (r.isHost) {
       resetMatch(0);                    // host plays first
       resultEl.textContent = 'You play first. Green steals the pile, orange takes from the table.';
@@ -727,6 +773,11 @@
       lastPeerSeen = performance.now();
       var d = m.d || m;
       if (!d.k && m.type) d = { k: m.type, card: d.card };
+      if (d.k === 'ping') { sendProbe('pong', d.t); return; }
+      if (d.k === 'pong') {
+        if (d.t) { var rtt = performance.now() - d.t; netRtt = netRtt == null ? rtt : netRtt + (rtt - netRtt) * 0.4; syncChrome(); }
+        return;
+      }
       if (d.k === 'move') hostReceiveMove(d.card);
       else if (d.k === 'again') { againPeer = true; checkRematch(); }
     }
@@ -746,7 +797,18 @@
     if (!playing || mode !== 'online') return;
     showPanel('Online', text, 'Main menu', openMenu, 'Main menu', openMenu);
   }
+  function sendProbe(k, t) {
+    if (!room) return;
+    var m = { k: k, t: t };
+    try {
+      if (!room.sendDirect(m, { reliable: true })) {
+        var pr = room.send(k, m);
+        if (pr && pr.catch) pr.catch(function () {});
+      }
+    } catch (e) { /* ping is best-effort */ }
+  }
   function leaveOnline() {
+    netRtt = null; pingEl.classList.add('hidden');
     if (room) { var r = room; room = null; try { r.leave(); } catch (e) {} }
   }
 
@@ -771,8 +833,8 @@
     sessionFirst = swapFirst ? 1 - sessionFirst : 0;   // from the menu, player 1 / you play first
     viewer = m === 'duo' ? sessionFirst : 0;
     startEl.classList.add('hidden'); passEl.classList.add('hidden');
-    stageEl.classList.remove('hidden'); hudEl.classList.remove('hidden');
-    hidePanel(); resize();
+    stageEl.classList.remove('hidden');
+    hidePanel(); resize(); syncChrome();
     resetMatch(sessionFirst);
     if (m === 'cpu') store('played', (store('played') || 0) + 1);
     resultEl.textContent = m === 'cpu'
@@ -789,7 +851,7 @@
     leaveOnline();
     playing = false; paused = false; passOpen = false; timers = [];
     hidePanel(); passEl.classList.add('hidden');
-    stageEl.classList.add('hidden'); hudEl.classList.add('hidden');
+    stageEl.classList.add('hidden'); syncChrome();
     startEl.classList.remove('hidden');
     updateRecord();
   }
@@ -800,7 +862,9 @@
       showPanel('Paused', 'Online games keep going — your rival can still play.', 'Resume', hidePanel, 'Leave game', openMenu);
     } else {
       paused = true;
-      showPanel('Paused', hudScore.textContent + ' · ' + hudDeck.textContent,
+      var n = names();
+      showPanel('Paused', n[0] + ' pile ' + v.pileN[0] + ' · ' + n[1] + ' pile ' + v.pileN[1] +
+        ' · ' + v.deckN + ' in deck',
         'Resume', hidePanel, 'Main menu', openMenu);
     }
   }
@@ -829,7 +893,32 @@
     if (!window.PewPlayLobby) return;
     window.PewPlayLobby.open({ game: GAME_ID, max: 2, title: 'Play online', gameTitle: 'Rubamazzo', onReady: startOnline, onCancel: openMenu });
   });
-  document.getElementById('btn-pause').addEventListener('click', function (e) { e.currentTarget.blur(); pauseGame(); });
+  btnPause.addEventListener('click', function (e) { e.currentTarget.blur(); pauseGame(); });
+  /* fullscreen: red button inside the game, also in the menu.
+     iPhone Safari has no element fullscreen: the button stays hidden.
+     If the request is refused (iframe without allowfullscreen) hide it. */
+  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function fsSupported() {
+    var el = document.documentElement;
+    return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+              (el.requestFullscreen || el.webkitRequestFullscreen));
+  }
+  function syncFs() { btnFs.setAttribute('aria-label', fsElement() ? 'Exit fullscreen' : 'Enter fullscreen'); }
+  if (!fsSupported()) btnFs.classList.add('hidden');
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  btnFs.addEventListener('click', function (e) {
+    e.currentTarget.blur(); sClick();
+    try {
+      var pr;
+      if (fsElement()) pr = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
+      else {
+        var el = document.documentElement;
+        pr = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen();
+      }
+      if (pr && pr.catch) pr.catch(function () { btnFs.classList.add('hidden'); });
+    } catch (err) { btnFs.classList.add('hidden'); }
+  });
   var soundBtn = document.getElementById('btn-sound');
   function syncSound() { soundBtn.setAttribute('aria-pressed', String(!muted)); soundBtn.setAttribute('aria-label', muted ? 'Sound off' : 'Sound on'); }
   soundBtn.addEventListener('click', function (e) { e.currentTarget.blur(); muted = !muted; store('muted', muted); syncSound(); if (!muted) sClick(); });
@@ -861,7 +950,7 @@
     }
     if (mode === 'online' && room && playing) {
       beatTimer -= dt;
-      if (beatTimer <= 0) { beatTimer = 2; try { room.setMine({ t: Date.now() }); } catch (e) {} }
+      if (beatTimer <= 0) { beatTimer = 2; try { room.setMine({ t: Date.now() }); } catch (e) {} sendProbe('ping', performance.now()); }
       var v = view();
       var silent = (now - lastPeerSeen) / 1000;
       if (silent > 30 && v && !v.over) { leftAlone('Your rival lost the connection or closed the game.'); lastPeerSeen = now; }
@@ -875,6 +964,7 @@
   }
   resetMatch(0);
   playing = false;
+  syncChrome();
   resize();
   requestAnimationFrame(frame);
 })();

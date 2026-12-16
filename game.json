@@ -3,7 +3,7 @@
   "title": "Rubamazzo",
   "description": "Match cards on the table and steal your rival's whole pile in Rubamazzo, the classic Italian card game. Play free online with a friend or the computer.",
   "about": "Rubamazzo, which means steal the pile, is one of the first card games many Italians learn as children, and it stays fun for every age. It is played with the 40-card Italian deck against the computer, a friend on the same device, or online, and the goal is to finish with more cards in your pile than your opponent.\n\nFour cards are placed face up on the table and each player gets three. On your turn you play one card. If it has the same value as a card on the table, you take both and put them on your pile, with your card on top. If it matches the top card of your opponent's pile, you do something even better: you steal the whole pile and put it under your card. If nothing matches, your card stays on the table.\n\nThe top of your pile is always visible, so every capture is a risk: if your opponent holds the same value, your pile can disappear in one move. When the hands are empty, three new cards are dealt, until the deck runs out.\n\nPlay against the computer at three levels, pass the device to a friend on the same screen, or play online with a code or a quick match.",
-  "howToPlay": "Tap a card in your hand to play it (or press 1, 2 or 3). A green outline with STEAL means it matches the top of the other pile and steals the whole pile; an orange outline with TAKE means it matches a card on the table and takes it. Any other card is placed on the table. When the hands are empty, three new cards are dealt until the deck runs out; whoever ends with more cards in their pile wins, and cards left on the table count for nobody. Against the computer pick Easy, Normal or Hard; with two players on one device, pass it when the screen asks so hands stay hidden; online, share a code or use quick match.",
+  "howToPlay": "Tap a card in your hand to play it (or press 1, 2 or 3). A green outline with STEAL means it matches the top of the other pile and steals the whole pile; an orange outline with TAKE means it matches a card on the table and takes it. Any other card is placed on the table. When the hands are empty, three new cards are dealt until the deck runs out; whoever ends with more cards in their pile wins, and cards left on the table count for nobody. Against the computer pick Easy, Normal or Hard; with two players on one device, pass it when the screen asks so hands stay hidden; online, share a code or use quick match. The pile counts sit big at the top, with the deck and the turn at the top-left; the red button top-right is fullscreen, and online a mini ping sits bottom-left.",
   "controls": [
     {
       "input": "Tap / Click",
@@ -14,8 +14,12 @@
       "action": "Play a card with the keyboard"
     },
     {
+      "input": "Red button (top-right)",
+      "action": "Fullscreen on/off, also from the menu"
+    },
+    {
       "input": "Esc / P",
-      "action": "Pause"
+      "action": "Pause (Esc leaves fullscreen first)"
     }
   ],
   "tips": [
@@ -39,7 +43,7 @@
     },
     {
       "question": "Can I play Rubamazzo online against a friend?",
-      "answer": "Yes. Choose Online, create a game and share the six-character code, join with a friend's code, or use quick match to play whoever is waiting."
+      "answer": "Yes. Choose Online, create a game and share the six-character code, join with a friend's code, or use quick match to play whoever is waiting. A mini ping readout sits bottom-left while you play."
     },
     {
       "question": "Can two people play on the same device?",
@@ -48,6 +52,10 @@
     {
       "question": "How strong is the computer?",
       "answer": "Easy often misses a steal, Normal never does, and Hard counts the cards already played to judge when a steal would put its own pile at risk."
+    },
+    {
+      "question": "Can I play Rubamazzo on a phone or tablet?",
+      "answer": "Yes. Just tap the card you want to play. The tablecloth fits both portrait and landscape screens, and the red button top-right opens fullscreen."
     }
   ],
   "category": "Card",
